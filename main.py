@@ -15,6 +15,8 @@ Writes the recipe to /output/entry.txt as UTF-8 with no trailing newline.
 
 import os
 
+OUTPUT_PATH = "/output/entry.txt"
+
 RECIPE = (
     "Mix 200g flour, 2tsp baking powder, ½tsp soda+salt, 150ml buttermilk "
     "(4:3 flour:liquid), 1 yolk, 30g butter; rest 10min, fold in whipped "
@@ -22,19 +24,53 @@ RECIPE = (
 )
 
 
+REQUIRED_CUES = (
+    "4:3 flour:liquid",  # ratio
+    "baking powder",  # leavening
+    "soda+salt",
+    "buttermilk",  # acid for the soda
+    "rest 10min",  # hydration rest
+    "medium-low",  # pan heat
+    "bubbles pop/edges set",  # flip cue
+    "flip once",
+)
+
+
 def build_recipe():
-    """Return the recipe, asserting it is a single line within the limit."""
-    assert "\n" not in RECIPE, "recipe must be a single line"
+    """Return the recipe after checking every required element is present.
+
+    Beyond the one-line / 200-character format, the line must carry the
+    ratio, leavening, rest, heat and flip cue the entry promises, be a
+    single sentence (exactly one full stop, at the end), and have no
+    leading/trailing whitespace that would waste characters.
+    """
+    assert "\n" not in RECIPE and "\r" not in RECIPE, "recipe must be a single line"
     assert 1 <= len(RECIPE) <= 200, "recipe must be 1-200 characters"
-    assert RECIPE.strip(), "recipe must not be only whitespace"
+    assert RECIPE == RECIPE.strip() and RECIPE, "no padding whitespace allowed"
+    assert RECIPE.count(".") == 1 and RECIPE.endswith("."), (
+        "recipe must be exactly one sentence ending in a full stop"
+    )
+    missing = [cue for cue in REQUIRED_CUES if cue not in RECIPE]
+    assert not missing, f"recipe is missing required cues: {missing}"
     return RECIPE
 
 
+def write_entry(recipe, path=OUTPUT_PATH):
+    """Write *recipe* to *path* as UTF-8 with no trailing newline.
+
+    Creates the parent directory if needed and returns the number of
+    characters written, so callers can sanity-check the output length.
+    """
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        return f.write(recipe)
+
+
 def main():
-    recipe = build_recipe()
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8", newline="") as f:
-        f.write(recipe)
+    written = write_entry(build_recipe())
+    assert written == len(RECIPE), "short write to entry file"
 
 
 if __name__ == "__main__":
